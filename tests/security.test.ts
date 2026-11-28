@@ -502,14 +502,14 @@ describe('kicking someone out of a family (monkey mode)', () => {
     expect(await members()).toHaveLength(3);
   });
 
-  it('any member can kick any other member, even the organizer; organizer passes on', async () => {
-    expect((await c.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: c.id })).error?.message).toMatch(/Leave family/);
-    expect((await c.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: a.id })).error).toBeNull();   // a member kicks the organizer
-    const left = await (async () => ((await b.db.from('family_members').select('user_id, role').eq('family_id', fam)).data ?? []) as { user_id: string; role: string }[])();
-    expect(left.map((m) => m.user_id).sort()).toEqual([b.id, c.id].sort());
-    expect(left.find((m) => m.user_id === b.id)?.role).toBe('organizer');                                 // longest-standing member
-    expect((await a.db.rpc('get_family_dashboard', { p_family_id: fam })).error).not.toBeNull();          // kicked: can't see the family
-    expect((await a.db.from('wishlists').select('id').eq('owner_id', a.id)).data).toHaveLength(1);        // account and list untouched
-    expect((await a.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: b.id })).error).not.toBeNull(); // no longer a member
+  it('only the organizer can kick; members can\'t, not even the organizer', async () => {
+    expect((await c.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: b.id })).error?.message).toMatch(/organizer/);
+    expect((await c.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: a.id })).error?.message).toMatch(/organizer/);
+    expect(await members()).toHaveLength(3);
+    expect((await a.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: a.id })).error?.message).toMatch(/Leave family/);
+    expect((await a.db.rpc('kick_family_member', { p_family_id: fam, p_user_id: c.id })).error).toBeNull();   // organizer kicks a member
+    expect((await members()).map((m) => m.user_id).sort()).toEqual([a.id, b.id].sort());
+    expect((await c.db.rpc('get_family_dashboard', { p_family_id: fam })).error).not.toBeNull();          // kicked: can't see the family
+    expect((await c.db.from('wishlists').select('id').eq('owner_id', c.id)).data).toHaveLength(1);        // account and list untouched
   });
 });

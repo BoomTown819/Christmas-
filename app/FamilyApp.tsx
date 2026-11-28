@@ -24,16 +24,9 @@ export function FamilyApp({ families }: { families: { id: string; name: string }
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // 🐒 Monkey mode: a hidden switch that lets any member kick anyone out of the family.
-  const [monkey, setMonkey] = useState(false);
+  // 🐒 Monkey mode (kick someone out of the family) is always on for the family's organizer, and only for them.
   const [kicking, setKicking] = useState<FamilyMemberCard | null>(null);
   const [kickMsg, setKickMsg] = useState<string | null>(null);
-  // The green ornament near the lights at the top of the homepage switches monkey mode on and off.
-  useEffect(() => {
-    const toggle = () => { setMonkey((v) => !v); setKickMsg(null); };
-    window.addEventListener('oc:monkey', toggle);
-    return () => window.removeEventListener('oc:monkey', toggle);
-  }, []);
 
   useEffect(() => {
     try {
@@ -94,6 +87,7 @@ export function FamilyApp({ families }: { families: { id: string; name: string }
 
   const others = dash?.members.filter((m) => !m.is_me) ?? [];
   const me = dash?.members.find((m) => m.is_me);
+  const monkey = dash?.family.my_role === 'organizer';
 
   return (
     <main className="main">
@@ -118,10 +112,9 @@ export function FamilyApp({ families }: { families: { id: string; name: string }
       </section>
 
       {error && <div className="notice notice-warn">{error}</div>}
-      {monkey && (
+      {monkey && others.length > 0 && (
         <div className="monkey-banner" role="status" data-testid="monkey-banner">
-          <span>🐒 <strong>Monkey mode is on.</strong> Tap “Kick from family” on anyone to remove them.</span>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setMonkey(false); setKickMsg(null); }}>Turn off monkey mode</button>
+          <span>🐒 <strong>Monkey mode is on</strong> because you’re the organizer. Only you can kick someone out of the family.</span>
         </div>
       )}
       {kickMsg && <div className="notice" role="status">{kickMsg}</div>}
