@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { SessionKeeper } from '@/components/auth/SessionKeeper';
 import { DecorProvider, FooterParade, type DecorCharacter } from '@/components/character/Decor';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { getSessionUser } from '@/lib/supabase/server';
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <DecorProvider characters={decor}>
+          <Suspense fallback={null}><SessionKeeper userId={user?.id ?? null} /></Suspense>
           <SiteHeader />
           {children}
           <FooterParade />

@@ -1,4 +1,5 @@
 'use client';
+import { forgetThisDevice } from '@/lib/device';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -67,9 +68,9 @@ export function SaveAccount({ anonymous, pendingEmail }: { anonymous: boolean; p
 /** Logging out of a name-only account would lose it, so that gets a clear warning first. */
 export function LogoutPanel({ anonymous }: { anonymous: boolean }) {
   const [confirming, setConfirming] = useState(false);
-  const logout = () => (document.getElementById('logout-form') as HTMLFormElement | null)?.submit();
+  const logout = () => { forgetThisDevice(); (document.getElementById('logout-form') as HTMLFormElement | null)?.submit(); };
   return (
-    <form id="logout-form" action="/auth/signout" method="post" className="panel panel-row">
+    <form id="logout-form" action="/auth/signout" method="post" className="panel panel-row" onSubmit={() => forgetThisDevice()}>
       <div>
         <h2>Log out</h2>
         <p className="muted">{anonymous ? 'Set a PIN first, or you won’t be able to get back into this list.' : 'Your wishlist stays saved. Log back in any time with your name and PIN.'}</p>

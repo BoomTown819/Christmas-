@@ -513,3 +513,14 @@ describe('kicking someone out of a family (boot mode)', () => {
     expect((await c.db.from('wishlists').select('id').eq('owner_id', c.id)).data).toHaveLength(1);        // account and list untouched
   });
 });
+
+describe('remember this phone (device keys)', () => {
+  it('nobody can read device keys, guess one, or make one while signed out', async () => {
+    const someone = await signUp(`Dev${run}`);
+    expect((await someone.db.from('device_keys').select('*')).data ?? []).toEqual([]);
+    expect((await guest().from('device_keys').select('*')).data ?? []).toEqual([]);
+    expect((await guest().rpc('device_login', { p_key: 'x'.repeat(43) })).data).toMatchObject({ ok: false });
+    expect((await guest().rpc('device_login', { p_key: 'short' })).data).toMatchObject({ ok: false });
+    expect((await guest().rpc('remember_device')).error).not.toBeNull();
+  });
+});

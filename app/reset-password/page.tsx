@@ -1,4 +1,5 @@
 'use client';
+import { forgetThisDevice } from '@/lib/device';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AuthShell } from '@/components/auth/AuthShell';
@@ -20,6 +21,7 @@ export default function ResetPasswordPage() {
     const { error } = await db.auth.updateUser({ password });
     setBusy(false);
     if (error) return setError(error.message.includes('session') ? 'This reset link has expired. Request a new one.' : error.message);
+    forgetThisDevice(false);
     await db.auth.signOut();
     router.replace('/login?reset=1');
     router.refresh();
