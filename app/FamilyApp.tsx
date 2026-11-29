@@ -24,7 +24,7 @@ export function FamilyApp({ families }: { families: { id: string; name: string }
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // 🐒 Monkey mode (kick someone out of the family) is always on for the family's organizer, and only for them.
+  // 🥾 Boot mode (kick someone out of the family) is always on for the family's organizer, and only for them.
   const [kicking, setKicking] = useState<FamilyMemberCard | null>(null);
   const [kickMsg, setKickMsg] = useState<string | null>(null);
 
@@ -114,7 +114,7 @@ export function FamilyApp({ families }: { families: { id: string; name: string }
       {error && <div className="notice notice-warn">{error}</div>}
       {monkey && others.length > 0 && (
         <div className="monkey-banner" role="status" data-testid="monkey-banner">
-          <span>🐒 <strong>Monkey mode is on</strong> because you’re the organizer. Only you can kick someone out of the family.</span>
+          <span>🥾 <strong>Boot mode is on</strong> because you’re the organizer. Only you can kick someone out of the family.</span>
         </div>
       )}
       {kickMsg && <div className="notice" role="status">{kickMsg}</div>}

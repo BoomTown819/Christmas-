@@ -485,7 +485,7 @@ describe('name + PIN sign-in', () => {
   });
 });
 
-describe('kicking someone out of a family (monkey mode)', () => {
+describe('kicking someone out of a family (boot mode)', () => {
   let fam: string;
   let a: Awaited<ReturnType<typeof signUp>>, b: Awaited<ReturnType<typeof signUp>>, c: Awaited<ReturnType<typeof signUp>>;
   beforeAll(async () => {
