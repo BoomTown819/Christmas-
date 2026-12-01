@@ -20,7 +20,13 @@ export const metadata: Metadata = {
   title: { default: 'Our Christmas', template: '%s · Our Christmas' },
   description: 'Family Christmas wishlists with secret gift claiming, so nobody buys the same present and nobody spoils the surprise.',
   openGraph: { siteName: 'Our Christmas', type: 'website' },
-  icons: { icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l9 13h-4l6 9H5l6-9H7z' fill='%230f4d32'/%3E%3Crect x='14' y='25' width='4' height='4' fill='%23b8913f'/%3E%3C/svg%3E" },
+  // Home-screen and tab icon: a Christmas tree with presents under it.
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+  },
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { title: 'Our Christmas' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0d3b27' };

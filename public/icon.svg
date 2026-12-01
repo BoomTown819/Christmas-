@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#fff6e3"/><stop offset="1" stop-color="#f6dcae"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fae6a"/><stop offset="1" stop-color="#1f7a46"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- snow dots -->
+  <g fill="#ffffff" opacity=".9">
+    <circle cx="70" cy="90" r="9"/><circle cx="440" cy="120" r="8"/><circle cx="100" cy="230" r="6"/>
+    <circle cx="420" cy="250" r="7"/><circle cx="60" cy="340" r="6"/><circle cx="455" cy="360" r="6"/>
+  </g>
+  <!-- ground -->
+  <ellipse cx="256" cy="452" rx="210" ry="34" fill="#ffffff"/>
+  <!-- trunk -->
+  <rect x="232" y="370" width="48" height="56" rx="8" fill="#8a5a33"/>
+  <!-- tree layers -->
+  <path d="M256 70 L346 190 L306 190 L382 290 L338 290 L418 390 L94 390 L174 290 L130 290 L206 190 L166 190 Z"
+        fill="url(#leaf)" stroke="#16603a" stroke-width="10" stroke-linejoin="round"/>
+  <!-- garland -->
+  <path d="M190 182 Q256 222 322 182" fill="none" stroke="#f4c542" stroke-width="9" stroke-linecap="round"/>
+  <path d="M160 282 Q256 330 352 282" fill="none" stroke="#f4c542" stroke-width="9" stroke-linecap="round"/>
+  <!-- ornaments -->
+  <circle cx="220" cy="150" r="14" fill="#e23b3b"/><circle cx="300" cy="245" r="15" fill="#3b7de2"/>
+  <circle cx="196" cy="250" r="15" fill="#f4c542"/><circle cx="330" cy="345" r="16" fill="#e23b3b"/>
+  <circle cx="180" cy="350" r="16" fill="#b25ee0"/><circle cx="262" cy="330" r="14" fill="#f4c542"/>
+  <circle cx="290" cy="150" r="12" fill="#f4c542"/>
+  <g fill="#fff" opacity=".7"><circle cx="215" cy="145" r="4"/><circle cx="295" cy="240" r="4"/><circle cx="325" cy="340" r="4"/></g>
+  <!-- star -->
+  <path d="M256 28 L268 58 L300 60 L275 80 L284 111 L256 93 L228 111 L237 80 L212 60 L244 58 Z"
+        fill="#ffd23f" stroke="#e0a800" stroke-width="6" stroke-linejoin="round"/>
+  <!-- presents -->
+  <g stroke-linejoin="round">
+    <rect x="96" y="384" width="104" height="80" rx="8" fill="#e23b3b" stroke="#b02525" stroke-width="6"/>
+    <rect x="140" y="384" width="16" height="80" fill="#ffd23f"/>
+    <path d="M148 384 C120 350 104 372 126 384 Z M148 384 C176 350 192 372 170 384 Z" fill="#ffd23f" stroke="#e0a800" stroke-width="4"/>
+
+    <rect x="312" y="398" width="96" height="66" rx="8" fill="#3b7de2" stroke="#2559b0" stroke-width="6"/>
+    <rect x="352" y="398" width="16" height="66" fill="#ffffff"/>
+    <path d="M360 398 C334 368 318 388 340 398 Z M360 398 C386 368 402 388 380 398 Z" fill="#ffffff" stroke="#d6d6d6" stroke-width="4"/>
+
+    <rect x="210" y="412" width="92" height="56" rx="8" fill="#b25ee0" stroke="#8640ad" stroke-width="6"/>
+    <rect x="248" y="412" width="16" height="56" fill="#3fae6a"/>
+    <path d="M256 412 C232 386 218 404 238 412 Z M256 412 C280 386 294 404 274 412 Z" fill="#3fae6a" stroke="#1f7a46" stroke-width="4"/>
+  </g>
+</svg>
