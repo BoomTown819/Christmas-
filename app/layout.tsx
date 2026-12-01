@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
   },
   manifest: '/manifest.webmanifest',
-  appleWebApp: { title: 'Our Christmas' },
+  other: { 'apple-mobile-web-app-title': 'Our Christmas' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0d3b27' };
