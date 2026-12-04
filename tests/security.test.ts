@@ -524,3 +524,20 @@ describe('remember this phone (device keys)', () => {
     expect((await guest().rpc('remember_device')).error).not.toBeNull();
   });
 });
+
+describe('add new account (family pass)', () => {
+  it('a pass adds the new account to the parent’s families once, and is useless to guess or reuse', async () => {
+    const parent = await signUp(`Par${run}`);
+    const { data: fam } = await parent.db.rpc('create_family', { p_name: `PassFam${run}` });
+    const kid = await signUp(`Kid${run}`);
+    const other = await signUp(`Oth${run}`);
+    expect((await guest().rpc('make_family_pass')).error).not.toBeNull();
+    expect((await kid.db.rpc('use_family_pass', { p_token: 'x'.repeat(32) })).data).toBe(0);
+    const { data: pass } = await parent.db.rpc('make_family_pass');
+    expect((await parent.db.rpc('use_family_pass', { p_token: pass })).data).toBe(0);           // not on yourself
+    expect((await kid.db.rpc('use_family_pass', { p_token: pass })).data).toBe(1);
+    expect((await other.db.rpc('use_family_pass', { p_token: pass })).data).toBe(0);            // works once
+    expect((await kid.db.from('family_members').select('family_id').eq('family_id', fam)).data).toHaveLength(2);
+    expect((await parent.db.from('family_passes').select('*')).data ?? []).toEqual([]);
+  });
+});

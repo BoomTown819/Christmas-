@@ -1,3 +1,4 @@
+import { AccountsPanel } from '@/components/accounts/AccountsPanel';
 import Link from 'next/link';
 import { CharacterSprite } from '@/components/character/CharacterSprite';
 import { Village } from '@/components/site/Village';
@@ -63,6 +64,7 @@ export default async function Home() {
         sub="Everyone’s wishlists in one place. Claim gifts in secret, and stay out of your own surprises."
         actions={<><Link href="/my-list" className="btn btn-gold btn-lg">Open my wishlist</Link>{!character && <Link href="/character" className="btn btn-8bit">Generate my Christmas character 🎅</Link>}</>}
       />
+      <AccountsPanel currentUid={user.id} />
       <FamilyApp families={families} />
     </>
   );

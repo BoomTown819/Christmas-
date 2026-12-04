@@ -1,7 +1,7 @@
 'use client';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { forgetThisDevice, rememberThisDevice, savedDevice, signInWithDevice } from '@/lib/device';
+import { forgetThisDevice, isSwitching, needsRemembering, rememberThisDevice, savedDevice, signInWithDevice } from '@/lib/device';
 import { safeNext } from '@/lib/safeNext';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
@@ -18,7 +18,7 @@ export function SessionKeeper({ userId }: { userId: string | null }) {
   const busy = useRef(false);
 
   const restore = async () => {
-    if (busy.current || !savedDevice()) return;
+    if (busy.current || !savedDevice() || isSwitching()) return;
     busy.current = true;
     setRestoring(true);
     const ok = await signInWithDevice();
@@ -32,8 +32,7 @@ export function SessionKeeper({ userId }: { userId: string | null }) {
 
   useEffect(() => {
     if (userId) {
-      const saved = savedDevice();
-      if (!saved || saved.uid !== userId) void rememberThisDevice(userId);
+      if (needsRemembering(userId)) void rememberThisDevice(userId);
       setRestoring(false);
     } else {
       void restore();
@@ -44,7 +43,7 @@ export function SessionKeeper({ userId }: { userId: string | null }) {
   // If the sign-in is cancelled while the app is open, get it back the same way.
   useEffect(() => {
     const { data } = supabaseBrowser().auth.onAuthStateChange((event: string) => {
-      if (event === 'SIGNED_OUT' && savedDevice()) void restore().then(() => router.refresh());
+      if (event === 'SIGNED_OUT' && savedDevice() && !isSwitching()) void restore().then(() => router.refresh());
     });
     return () => data.subscription.unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps

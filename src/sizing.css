@@ -143,3 +143,11 @@ kbd { font-family: inherit; font-size: 0.9em; padding: 1px 6px; border-radius: 6
 /* "Signing you back in…" while the app restores a lost sign-in */
 .session-restore { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(13, 59, 39, .82); }
 .session-restore-card { background: #fffaf0; color: #0d3b27; padding: 18px 26px; border-radius: 18px; font-weight: 700; font-size: 1.15rem; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+
+/* Homepage: Add new account + Switch to… */
+.accounts-panel { max-width: 1100px; margin: 18px auto 0; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  background: #fffaf0; border: 2px dashed #d9b46a; border-radius: 16px; }
+.accounts-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.accounts-label { font-weight: 700; color: #0d3b27; }
+.accounts-help { color: #6b5b45; font-size: .95rem; }
+@media (max-width: 640px) { .accounts-panel { margin: 14px 16px 0; } .accounts-panel .btn { width: 100%; } .accounts-help { width: 100%; text-align: center; } }
