@@ -151,3 +151,7 @@ kbd { font-family: inherit; font-size: 0.9em; padding: 1px 6px; border-radius: 6
 .accounts-label { font-weight: 700; color: #0d3b27; }
 .accounts-help { color: #6b5b45; font-size: .95rem; }
 @media (max-width: 640px) { .accounts-panel { margin: 14px 16px 0; } .accounts-panel .btn { width: 100%; } .accounts-help { width: 100%; text-align: center; } }
+/* Add new account sits where the family tabs used to tuck into the scene; the tabs go just below it. */
+.accounts-panel { position: relative; z-index: 4; margin-top: -46px; box-shadow: 0 8px 24px rgba(13, 59, 39, .12); }
+.accounts-panel + .main .family-bar, .accounts-panel + .main .family-start { margin-top: 18px; }
+@media (max-width: 640px) { .accounts-panel { margin-top: -34px; } .accounts-panel + .main .family-bar, .accounts-panel + .main .family-start { margin-top: 14px; } }
