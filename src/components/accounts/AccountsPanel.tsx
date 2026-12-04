@@ -37,7 +37,7 @@ export function AccountsPanel({ currentUid }: { currentUid: string }) {
         </div>
       )}
       <Link href="/add-account" className="btn btn-festive">➕ Add new account</Link>
-      <span className="accounts-help">For kids or anyone without a phone</span>
+      <span className="accounts-help">For the little munchkins that aren’t ready for the poisonous screens of humanity</span>
       {msg && <p className="field-error" role="alert">{msg}</p>}
     </section>
   );
