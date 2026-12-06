@@ -7,7 +7,7 @@ import { doneSwitching, needsRemembering, rememberThisDevice, signOutForSwitch, 
 import { nameStatus, pinError, setPin } from '@/lib/pin';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
-export function AddAccountForm({ parentId }: { parentId: string }) {
+export function AddAccountForm({ parentId, parentName }: { parentId: string; parentName: string }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [pin, setPinValue] = useState('');
@@ -53,6 +53,11 @@ export function AddAccountForm({ parentId }: { parentId: string }) {
 
   return (
     <form className="form" onSubmit={submit} noValidate>
+      <div className="maker-note" data-testid="maker-note">
+        <span className="maker-label">Made by</span>
+        <strong className="maker-name">{parentName} 🎅</strong>
+        <span className="maker-cheese">So no peeking at what you’re getting! Santa’s watching, and so is this app. 👀</span>
+      </div>
       <div className="field"><label htmlFor="aa-name">Their name</label>
         <input id="aa-name" value={name} maxLength={40} autoComplete="off" placeholder="e.g. Mia"
           onChange={(e) => { setName(e.target.value); setError(null); }} /></div>

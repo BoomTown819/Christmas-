@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { possessive } from '@/lib/items';
 import { getSessionUser } from '@/lib/supabase/server';
 import type { PublicWishlist } from '@/types';
+import { NopeScreen, type CrowdMember } from '@/components/nope/NopeScreen';
 import { PublicListApp } from './PublicListApp';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,9 @@ const load = cache(async (slug: string) => {
   const { db, user } = await getSessionUser();
   const { data } = await db.rpc('get_public_wishlist', { p_slug: slug });
   const viewer = user ? (await db.from('profiles').select('display_name').eq('id', user.id).single()).data : null;
-  return { list: data as PublicWishlist | null, viewerName: viewer?.display_name ?? null, signedIn: Boolean(user) };
+  // An account made with "Add new account" can't open its maker's list (no peeking at your own surprises).
+  const peek = user ? ((await db.rpc('peek_check', { p_slug: slug })).data as { blocked: boolean; owner_name?: string; crowd?: CrowdMember[] } | null) : null;
+  return { list: data as PublicWishlist | null, viewerName: viewer?.display_name ?? null, signedIn: Boolean(user), peek };
 });
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -31,8 +34,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 }
 
 export default async function PublicListPage({ params }: { params: { slug: string } }) {
-  const { list, viewerName, signedIn } = await load(params.slug);
+  const { list, viewerName, signedIn, peek } = await load(params.slug);
   if (!list) notFound();
+  if (peek?.blocked) return <NopeScreen ownerName={peek.owner_name ?? list.owner.display_name} crowd={peek.crowd ?? []} />;
   // The server never sends claim data here. Claims are fetched separately by gift buyers,
   // and the database returns nothing at all to the list's owner.
   return <PublicListApp list={list} viewerName={viewerName} signedIn={signedIn} />;
