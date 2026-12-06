@@ -155,3 +155,9 @@ kbd { font-family: inherit; font-size: 0.9em; padding: 1px 6px; border-radius: 6
 .accounts-panel { position: relative; z-index: 4; margin-top: -46px; box-shadow: 0 8px 24px rgba(13, 59, 39, .12); }
 .accounts-panel + .main .family-bar, .accounts-panel + .main .family-start { margin-top: 18px; }
 @media (max-width: 640px) { .accounts-panel { margin-top: -34px; } .accounts-panel + .main .family-bar, .accounts-panel + .main .family-start { margin-top: 14px; } }
+/* Accounts bar: tap between your account and your kids' accounts */
+.accounts-add { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; width: 100%; }
+.accounts-switch { flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 4px; border-top: 1px dashed #e3cb93; }
+.accounts-tabs { box-shadow: none; border: 1px solid #ecdcb8; max-width: 100%; }
+.accounts-tabs .fchip { min-height: 44px; }
+@media (max-width: 640px) { .accounts-add { flex-direction: column; } .accounts-tabs { width: 100%; } .accounts-tabs .fchip { flex: 1 1 auto; } }
