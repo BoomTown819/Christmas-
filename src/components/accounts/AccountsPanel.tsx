@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { phoneAccounts, switchToAccount, type PhoneAccount } from '@/lib/device';
+import { Modal } from '@/components/Modal';
+import { deletePhoneAccount, phoneAccounts, removeFromPhone, switchToAccount, type PhoneAccount } from '@/lib/device';
 
 /**
  * Homepage: "Add new account" (for kids without a phone), and under it a bar of every
@@ -11,6 +12,10 @@ export function AccountsPanel({ currentUid }: { currentUid: string }) {
   const [accounts, setAccounts] = useState<PhoneAccount[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);            // "Delete an account" mode
+  const [picked, setPicked] = useState<PhoneAccount | null>(null);
+  const [working, setWorking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     const load = () => setAccounts(phoneAccounts());
@@ -19,8 +24,28 @@ export function AccountsPanel({ currentUid }: { currentUid: string }) {
     return () => clearTimeout(t);
   }, [currentUid]);
 
+  const close = () => { setPicked(null); setProblem(null); setWorking(false); };
+  const deleteForGood = async () => {
+    if (!picked) return;
+    setWorking(true); setProblem(null);
+    const r = await deletePhoneAccount(picked.uid);
+    setWorking(false);
+    if (!r.ok) { setProblem(r.message ?? 'Couldn’t delete that account.'); return; }
+    window.location.assign('/');   // fresh homepage: they're gone from the family too
+  };
+  const justRemove = () => {
+    if (!picked) return;
+    removeFromPhone(picked.uid);
+    setMsg(`${picked.name} was taken off this phone.`);
+    close();
+    const left = phoneAccounts();
+    setAccounts(left);
+    if (left.filter((a) => a.uid !== currentUid).length === 0) setRemoving(false);
+  };
+
   const go = async (a: PhoneAccount) => {
     if (a.uid === currentUid || busy) return;
+    if (removing) { setPicked(a); return; }
     setBusy(a.uid); setMsg(null);
     if (await switchToAccount(a.uid)) { window.location.assign('/'); return; }
     setBusy(null);
@@ -45,14 +70,30 @@ export function AccountsPanel({ currentUid }: { currentUid: string }) {
               return (
                 <button key={a.uid} type="button" role="tab" aria-selected={on} disabled={!!busy && !on}
                   className={`fchip${on ? ' is-on' : ''}`} onClick={() => go(a)}>
-                  {busy === a.uid ? 'Switching…' : on ? `${a.name} (you)` : a.name}
+                  {busy === a.uid ? 'Switching…' : on ? `${a.name} (you)` : removing ? `🗑 ${a.name}` : a.name}
                 </button>
               );
             })}
           </div>
+          <button type="button" className={`btn btn-sm ${removing ? 'btn-primary' : 'btn-ghost'} accounts-remove-toggle`} onClick={() => { setRemoving(!removing); setMsg(null); }}>
+            {removing ? 'Done' : '🗑 Delete an account'}
+          </button>
+          {removing && <span className="accounts-help">Tap the account you want to delete. You can’t delete the one you’re in.</span>}
         </div>
       )}
-      {msg && <p className="field-error" role="alert">{msg}</p>}
+      {msg && <p className="field-note" role="status">{msg}</p>}
+      <Modal open={Boolean(picked)} onClose={close} title={`Delete ${picked?.name ?? ''}’s account?`} size="sm"
+        footer={<>
+          <button type="button" className="btn btn-ghost" data-autofocus onClick={close} disabled={working}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={justRemove} disabled={working}>Just take off this phone</button>
+          <button type="button" className="btn btn-danger" onClick={deleteForGood} disabled={working}>{working ? 'Deleting…' : 'Delete for good'}</button>
+        </>}>
+        <p className="confirm-msg">
+          <strong>Delete for good</strong> removes {picked?.name ?? 'their'}’s account, wishlist and character, and takes them out of every family. Any gifts they claimed go back to unclaimed. This can’t be undone.
+        </p>
+        <p className="confirm-msg"><strong>Just take off this phone</strong> keeps the account. It only disappears from this phone’s list.</p>
+        {problem && <p className="field-error" role="alert">{problem}</p>}
+      </Modal>
     </section>
   );
 }

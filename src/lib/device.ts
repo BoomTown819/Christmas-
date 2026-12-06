@@ -108,3 +108,22 @@ export function forgetThisDevice(alsoOnServer = true): void {
   if (saved) write(ACCOUNTS, phoneAccounts().filter((a) => a.uid !== saved.uid));
   if (saved && alsoOnServer) void supabaseBrowser().rpc('forget_device', { p_key: saved.key });
 }
+
+/** Take an account off this phone's list (the account itself stays). */
+export function removeFromPhone(uid: string): void {
+  const acct = phoneAccounts().find((a) => a.uid === uid);
+  write(ACCOUNTS, phoneAccounts().filter((a) => a.uid !== uid));
+  if (acct) void supabaseBrowser().rpc('forget_device', { p_key: acct.key });
+}
+
+/** Delete an account that lives on this phone, for good (not the one you're in). */
+export async function deletePhoneAccount(uid: string): Promise<{ ok: boolean; message?: string }> {
+  const acct = phoneAccounts().find((a) => a.uid === uid);
+  if (!acct) return { ok: false, message: 'That account isn’t on this phone anymore.' };
+  const { data, error } = await supabaseBrowser().rpc('delete_phone_account', { p_key: acct.key });
+  if (error) return { ok: false, message: 'Couldn’t reach the server. Try again in a moment.' };
+  if (data?.ok || data?.message === 'That account isn’t on this phone anymore.') {
+    write(ACCOUNTS, phoneAccounts().filter((a) => a.uid !== uid));
+  }
+  return { ok: !!data?.ok, message: data?.message };
+}
