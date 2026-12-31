@@ -391,6 +391,7 @@ with sync_playwright() as p:
     expect(sonny.get_by_test_id("member-card").filter(has_text="Mom").get_by_test_id("character")).to_have_count(0)
     assert_decor_harmless(sonny, "dashboard")
     shot(sonny, "v3-dashboard", True)
+    dad_card.get_by_test_id("character").scroll_into_view_if_needed()
     box = dad_card.get_by_test_id("character").bounding_box()
     sonny.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)   # clicking the character opens their list
     expect(sonny.get_by_role("heading", name="Dad’s Christmas Wishlist")).to_be_visible()

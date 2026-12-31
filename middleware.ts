@@ -17,7 +17,9 @@ export async function middleware(req: NextRequest) {
     },
   });
   const { data } = await db.auth.getUser();
-  if (!data.user && PROTECTED.some((p) => req.nextUrl.pathname.startsWith(p))) {
+  const path = req.nextUrl.pathname;
+  const protectedPath = PROTECTED.some((p) => path.startsWith(p)) || path === '/birthday' || path === '/birthday/';
+  if (!data.user && protectedPath) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
     url.search = `?next=${encodeURIComponent(req.nextUrl.pathname)}`;

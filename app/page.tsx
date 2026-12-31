@@ -1,5 +1,8 @@
 import { AccountsPanel } from '@/components/accounts/AccountsPanel';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { BirthdayHome, type BirthdaySummary } from '@/components/birthday/BirthdayHome';
+import { HomeSwitcher, type HomeTab } from '@/components/home/HomeSwitcher';
 import { CharacterSprite } from '@/components/character/CharacterSprite';
 import { Village } from '@/components/site/Village';
 import { getMyCharacter } from '@/lib/myCharacter';
@@ -9,12 +12,14 @@ import { JoinByCode } from './JoinByCode';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams?: { tab?: string } }) {
   const { db, user } = await getSessionUser();
+  const wanted = searchParams?.tab ?? cookies().get('oc-home-tab')?.value;
+  const initial: HomeTab = wanted === 'birthday' ? 'birthday' : 'christmas';
 
   if (!user) {
     return (
-      <>
+      <HomeSwitcher initial={initial} birthday={<BirthdayHome name={null} summary={null} signedIn={false} />} christmas={<>
         <Village
           eyebrow="Our Christmas 🎄"
           title="One wishlist each. One place for the whole family."
@@ -40,15 +45,19 @@ export default async function Home() {
             <JoinByCode />
           </section>
         </main>
-      </>
+      </>} />
     );
   }
 
-  const [character, { data: profile }, { data: memberships }] = await Promise.all([
+  const [character, { data: profile }, { data: memberships }, { data: bday }] = await Promise.all([
     getMyCharacter(db, user.id),
     db.from('profiles').select('display_name').eq('id', user.id).single(),
     db.from('family_members').select('family_id, joined_at, families(name)').eq('user_id', user.id).order('joined_at'),
+    db.from('bday_lists').select('slug, title, birthday, turning, note, bday_items(count)').eq('owner_id', user.id).maybeSingle(),
   ]);
+  type B = { slug: string; title: string; birthday: string | null; turning: number | null; note: string; bday_items: { count: number }[] };
+  const b = bday as B | null;
+  const summary: BirthdaySummary | null = b ? { slug: b.slug, title: b.title, birthday: b.birthday, turning: b.turning, note: b.note, gifts: b.bday_items?.[0]?.count ?? 0 } : null;
   type M = { family_id: string; families: { name: string } | { name: string }[] | null };
   const families = ((memberships ?? []) as M[]).map((m) => ({
     id: m.family_id,
@@ -56,7 +65,7 @@ export default async function Home() {
   }));
 
   return (
-    <>
+    <HomeSwitcher initial={initial} birthday={<BirthdayHome name={profile?.display_name ?? null} summary={summary} signedIn />} christmas={<>
       <Village
         eyebrow="Our Christmas 🎄"
         title={`Welcome back, ${profile?.display_name ?? 'friend'}! 🎅`}
@@ -66,6 +75,6 @@ export default async function Home() {
       />
       <AccountsPanel currentUid={user.id} />
       <FamilyApp families={families} />
-    </>
+    </>} />
   );
 }
