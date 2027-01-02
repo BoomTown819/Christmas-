@@ -1,4 +1,5 @@
 import { aiConfigured, describeWithAI } from './ai';
+import { load as cheerioLoad } from 'cheerio';
 import { extractFacts, firstSentence, cleanName, type PageFacts } from './extract';
 import { FetchBlockedError, InvalidUrlError, fetchPage, parseProductUrl } from './safeFetch';
 import type { ProductInfo, ProductResponse } from './types';
@@ -138,6 +139,109 @@ export async function fetchViaJina(url: URL, info: { result?: string } = {}): Pr
   return null;
 }
 
+/* -------------------------------------------- Amazon (when it blocks everything) */
+/**
+ * Amazon often shows a "prove you're human" page to every reader, Jina included. Three extra
+ * places to find the real product, used only for Amazon links and only when the page was blocked:
+ *  1. Amazon's own embeddable product box (its ad server; shows name, picture and often price).
+ *  2. Amazon's standard picture address for the product code (checked to be a real picture).
+ *  3. The product name written inside a full Amazon link.
+ * Nothing is made up: each value is used only if Amazon itself returns it.
+ */
+const AMAZON_HOST = /(^|\.)amazon\.[a-z.]+$/i;
+const AMAZON_SHORT = /^(a\.co|amzn\.to|amzn\.com|amzn\.eu)$/i;
+const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() || undefined : undefined);
+const asinIn = (u: URL | null | undefined) =>
+  u ? u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/asin|d)\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]?.toUpperCase() : undefined;
+
+export const isAmazonLink = (u: URL) => AMAZON_HOST.test(u.hostname) || AMAZON_SHORT.test(u.hostname);
+
+async function timedFetch(url: string, ms: number, init: RequestInit = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctrl.signal }); } finally { clearTimeout(t); }
+}
+
+/** Follow an a.co / amzn.to short link to the real Amazon address (Amazon's own hosts only). */
+export async function resolveAmazonLink(u: URL): Promise<URL | null> {
+  let cur = u;
+  for (let hop = 0; hop < 5; hop++) {
+    if (AMAZON_HOST.test(cur.hostname) && asinIn(cur)) return cur;
+    if (!AMAZON_SHORT.test(cur.hostname) && !AMAZON_HOST.test(cur.hostname)) return null;
+    try {
+      const res = await timedFetch(cur.toString(), 6000, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const loc = res.headers.get('location');
+      if (!loc) return AMAZON_HOST.test(cur.hostname) ? cur : null;
+      cur = new URL(loc, cur);
+    } catch { return null; }
+  }
+  return null;
+}
+
+const SLUG_SKIP = /^(dp|gp|d|product|aw|exec|obidos|asin|s)$/i;
+/** "Some-Cozy-Blanket/dp/B0…" -> "Some Cozy Blanket". */
+export function nameFromAmazonUrl(u: URL): string | undefined {
+  const parts = u.pathname.split('/').filter(Boolean);
+  const i = parts.findIndex((p) => /^(dp|gp)$/i.test(p));
+  const slug = i > 0 ? parts[i - 1] : undefined;
+  if (!slug || SLUG_SKIP.test(slug) || !/[a-z]/i.test(slug) || slug.length < 6) return undefined;
+  const words = decodeURIComponent(slug).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return words.split(' ').length >= 2 ? words.slice(0, 200) : undefined;
+}
+
+/** Amazon's embeddable product box for one product code. */
+export async function fetchAmazonWidget(asin: string, host = 'www.amazon.com'): Promise<PageFacts | null> {
+  if (!/amazon\.com$/i.test(host)) return null;   // the box below is the US store's
+  const base = process.env.AMAZON_WIDGET_URL || 'https://ws-na.amazon-adsystem.com/widgets/q';
+  const q = new URLSearchParams({
+    ServiceVersion: '20070822', OneJS: '1', Operation: 'GetAdHtml', MarketPlace: 'US', source: 'ss', ref: 'as_ss_li_til',
+    ad_type: 'product_link', tracking_id: 'ourchristmas-20', marketplace: 'amazon', region: 'US', placement: asin, asins: asin,
+    show_border: 'false', link_opens_in_new_window: 'true',
+  });
+  try {
+    const res = await timedFetch(`${base}?${q}`, 8000, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', Accept: 'text/html,*/*' } });
+    if (!res.ok) return null;
+    const html = (await res.text()).slice(0, 500_000);
+    const $ = cheerioLoad(html);
+    const title = clean($('#title a, #title, .amzn-ad-prod-title, a[title]').first().text()) || clean($('a[title]').first().attr('title'))
+      || clean($('img[alt]').filter((_, el) => /amazon/i.test($(el).attr('src') ?? '')).first().attr('alt'));
+    const img = $('img').map((_, el) => $(el).attr('src') ?? '').get().find((s) => /(media-amazon|images-amazon|ssl-images-amazon)\.com\/images\/I\//.test(s));
+    const priceText = clean($('#price, .price, [class*="price"]').first().text()) ?? '';
+    const m = priceText.match(/\$\s?(\d[\d,]*)(?:\.(\d{2}))?/);
+    const priceCents = m ? Number(m[1].replace(/,/g, '')) * 100 + Number(m[2] ?? 0) : undefined;
+    if (!title && !img && priceCents == null) return null;
+    const name = title && !/^(amazon|shop now|buy now)/i.test(title) ? cleanName(title, 'Amazon', new URL(`https://${host}/dp/${asin}`)) : undefined;
+    return { name, productName: name, imageUrl: img?.replace(/^\/\//, 'https://'), priceCents, store: 'Amazon', bodyText: '' };
+  } catch { return null; }
+}
+
+/** Amazon's standard picture for a product code, if it really exists (missing ones are a tiny placeholder). */
+export async function amazonPictureFor(asin: string): Promise<string | undefined> {
+  const url = `${process.env.AMAZON_IMAGE_BASE || 'https://m.media-amazon.com/images/P'}/${asin}.01._SCLZZZZZZZ_SX500_.jpg`;
+  try {
+    const res = await timedFetch(url, 6000, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!res.ok || !/image\//i.test(res.headers.get('content-type') ?? '')) return undefined;
+    const size = (await res.arrayBuffer()).byteLength;
+    return size > 1000 ? url : undefined;
+  } catch { return undefined; }
+}
+
+/** Everything the Amazon fallbacks can find for this link. */
+export async function fetchViaAmazon(target: URL, seen: URL | null, info: { result?: string } = {}): Promise<PageFacts | null> {
+  if (/^(off|0|none)$/i.test(process.env.AMAZON_FALLBACK ?? '')) { info.result = 'off'; return null; }
+  const real = (seen && asinIn(seen) ? seen : null) ?? (asinIn(target) ? target : await resolveAmazonLink(target));
+  const asin = asinIn(real);
+  if (!real || !asin) { info.result = 'no product code'; return null; }
+  const steps: string[] = [];
+  const facts: PageFacts = { store: 'Amazon', bodyText: '' };
+  const box = await fetchAmazonWidget(asin, real.hostname);
+  if (box) { Object.assign(facts, Object.fromEntries(Object.entries(box).filter(([, v]) => v != null && v !== ''))); steps.push('box'); }
+  if (!facts.imageUrl) { const pic = await amazonPictureFor(asin); if (pic) { facts.imageUrl = pic; steps.push('picture'); } }
+  if (!facts.name) { const n = nameFromAmazonUrl(real); if (n) { facts.name = n; steps.push('name from link'); } }
+  info.result = steps.length ? steps.join(' + ') + (facts.priceCents != null ? ' (with price)' : ' (no price)') : 'nothing';
+  return facts.name || facts.imageUrl || facts.priceCents != null ? facts : null;
+}
+
 /* ------------------------------------------------- Diffbot (product reader) */
 /**
  * Diffbot reads a product page and returns its name, price, pictures and description.
@@ -234,9 +338,11 @@ export async function lookupProduct(rawUrl: string, itemName = ''): Promise<Prod
   if (cached) return { ...cached, cached: true };
 
   let facts: PageFacts | null = null;
+  let seenUrl: URL | null = null;
   let failure = FRIENDLY_FAIL;
   try {
     const { html, finalUrl } = await fetchPage(target);
+    seenUrl = finalUrl;
     facts = extractFacts(html, finalUrl);
     if (facts.looksBlocked) {
       failure = "That store asked for a “prove you're human” check, so its page couldn't be read automatically. Fill in the details below.";
@@ -267,6 +373,21 @@ export async function lookupProduct(rawUrl: string, itemName = ''): Promise<Prod
         facts.description ??= jr.description;
         facts.metaDescription ??= jr.metaDescription;
         if (!facts.bodyText) facts.bodyText = jr.bodyText;
+      }
+    }
+  }
+  // Amazon blocked everyone: Amazon's own product box, its standard picture, and the name in the link.
+  let amazonResult = 'not needed';
+  if (isAmazonLink(target) && (!facts || !facts.name || !facts.imageUrl || facts.priceCents == null)) {
+    const ai: { result?: string } = {};
+    const az = await fetchViaAmazon(target, seenUrl, ai);
+    amazonResult = ai.result ?? (az ? 'read' : 'failed');
+    if (az) {
+      if (!facts) { facts = az; via = 'service'; }
+      else {
+        if (!facts.name && az.name) { facts.name = az.name; facts.productName ??= az.productName; }
+        facts.imageUrl ??= az.imageUrl;
+        facts.priceCents ??= az.priceCents;
       }
     }
   }
@@ -303,7 +424,7 @@ export async function lookupProduct(rawUrl: string, itemName = ''): Promise<Prod
   }
 
   // A simple record of how lookups go (store name only, nothing about the person), to see what works.
-  console.info(JSON.stringify({ lookup: target.hostname.replace(/^www\./, ''), page: pageResult, jina: jinaResult, diffbot: diffbotResult,
+  console.info(JSON.stringify({ lookup: target.hostname.replace(/^www\./, ''), page: pageResult, jina: jinaResult, amazon: amazonResult, diffbot: diffbotResult,
     got: facts ? { name: Boolean(facts.name), picture: Boolean(facts.imageUrl), price: facts.priceCents != null } : null }));
 
   if (!facts || (!facts.name && !facts.imageUrl && facts.priceCents == null)) {

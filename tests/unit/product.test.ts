@@ -143,10 +143,10 @@ describe('lookupProduct', () => {
     fetchPage.mockReset();
     delete process.env.ANTHROPIC_API_KEY;
     process.env.METADATA_SERVICE = 'microlink';
-    process.env.JINA_READER = 'off';   // these tests are about the Microlink backup
+    process.env.JINA_READER = 'off'; process.env.AMAZON_FALLBACK = 'off';   // these tests are about the Microlink backup
     (await import('@/lib/server/product'))._clearProductCache();
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.METADATA_SERVICE; delete process.env.JINA_READER; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.METADATA_SERVICE; delete process.env.JINA_READER; delete process.env.AMAZON_FALLBACK; });
 
   it('shortens Amazon links and drops tracking before fetching, and caches the result', async () => {
     const { lookupProduct, canonicalProductUrl } = await import('@/lib/server/product');
@@ -347,5 +347,67 @@ describe('Jina Reader backup (no sign-up needed)', () => {
     vi.stubGlobal('fetch', f);
     await lookupProduct('https://www.amazon.com/dp/B0ABCDEFGH');
     expect(f.mock.calls.some((c) => String(c[0]).includes('jina'))).toBe(false);
+  });
+});
+
+describe('Amazon fallbacks (when Amazon blocks Jina too)', () => {
+  const ROBOT = page('<title>Robot Check</title>', '<form action="/errors/validateCaptcha"></form>');
+  const WIDGET = `<html><body><div id="image"><a href="https://www.amazon.com/dp/B0ABCDEFGH"><img src="//m.media-amazon.com/images/I/41box._SL160_.jpg" alt="Cozy Weighted Blanket"></a></div>
+    <div id="title"><a href="https://www.amazon.com/dp/B0ABCDEFGH">Cozy Weighted Blanket, 15 lbs</a></div><div id="price"><span class="price">$49.99</span></div></body></html>`;
+  beforeEach(async () => {
+    fetchPage.mockReset();
+    delete process.env.DIFFBOT_TOKEN; delete process.env.ANTHROPIC_API_KEY; delete process.env.JINA_READER;
+    (await import('@/lib/server/product'))._clearProductCache();
+    fetchPage.mockResolvedValue({ html: ROBOT, finalUrl: new URL('https://www.amazon.com/Cozy-Weighted-Blanket-Adults/dp/B0ABCDEFGH') });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const jinaBlocked = (s: string) => s.startsWith('https://r.jina.ai/') ? new Response(ROBOT + 'x'.repeat(300), { status: 200 }) : null;
+
+  it('uses Amazon’s own product box: name, picture and price', async () => {
+    const { lookupProduct } = await import('@/lib/server/product');
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+      const s = String(u);
+      return jinaBlocked(s) ?? (s.startsWith('https://ws-na.amazon-adsystem.com/widgets/q?') && s.includes('asins=B0ABCDEFGH')
+        ? new Response(WIDGET, { status: 200, headers: { 'content-type': 'text/html' } })
+        : new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
+    }));
+    const r = await lookupProduct('https://www.amazon.com/gp/aw/d/B0ABCDEFGH?ref_=abc');
+    expect(r).toMatchObject({ status: 'found', product: { name: 'Cozy Weighted Blanket, 15 lbs', priceCents: 4999,
+      imageUrl: 'https://m.media-amazon.com/images/I/41box._SL160_.jpg', store: 'Amazon' } });
+  });
+
+  it('box gives nothing: uses Amazon’s standard picture (only if real) and the name in the link, with no made-up price', async () => {
+    const { lookupProduct } = await import('@/lib/server/product');
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+      const s = String(u);
+      if (jinaBlocked(s)) return jinaBlocked(s)!;
+      if (s.startsWith('https://m.media-amazon.com/images/P/B0ABCDEFGH')) return new Response(new Uint8Array(5000), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      return new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    }));
+    const r = await lookupProduct('https://www.amazon.com/dp/B0ABCDEFGH');
+    expect(r.status).toBe('found');
+    expect(r.product.name).toBe('Cozy Weighted Blanket Adults');
+    expect(r.product.imageUrl).toMatch(/^https:\/\/m\.media-amazon\.com\/images\/P\/B0ABCDEFGH\.01\./);
+    expect(r.product.priceCents).toBeUndefined();
+  });
+
+  it('ignores Amazon’s tiny “no picture” placeholder', async () => {
+    const { amazonPictureFor } = await import('@/lib/server/product');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(43), { status: 200, headers: { 'content-type': 'image/gif' } })));
+    expect(await amazonPictureFor('B0ABCDEFGH')).toBeUndefined();
+  });
+
+  it('follows a.co share links to find the product code', async () => {
+    const { resolveAmazonLink } = await import('@/lib/server/product');
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => String(u).startsWith('https://a.co/')
+      ? new Response(null, { status: 301, headers: { location: 'https://www.amazon.com/dp/B0ZZZZZZZZ?ref=share' } })
+      : new Response('', { status: 200 })));
+    expect((await resolveAmazonLink(new URL('https://a.co/d/abc123')))?.pathname).toBe('/dp/B0ZZZZZZZZ');
+  });
+
+  it('never runs for other stores', async () => {
+    const { isAmazonLink } = await import('@/lib/server/product');
+    expect(isAmazonLink(new URL('https://www.target.com/p/x'))).toBe(false);
+    expect(isAmazonLink(new URL('https://a.co/d/x'))).toBe(true);
   });
 });
